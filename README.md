@@ -1,4 +1,4 @@
-# Riverpond Feed
+# Riverpod Feed
 
 A high-performance social feed built with Flutter, Riverpod and Supabase. This was a technical assignment focused on scroll performance, memory management, and resilient UX patterns.
 
