@@ -1,0 +1,42 @@
+name: riverpond_feed
+description: "High performance social feed with Riverpod and Supabase."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # State management
+  flutter_riverpod: ^2.6.1
+  riverpod_annotation: ^2.6.1
+
+  # Backend
+  supabase_flutter: ^2.8.4
+
+  # Image loading + caching
+  cached_network_image: ^3.4.1
+
+  # Shimmer skeleton
+  shimmer: ^3.0.0
+
+  # On-demand high-res image download
+  http: ^1.2.2
+  path_provider: ^2.1.5
+
+  # Connectivity check for offline detection
+  connectivity_plus: ^6.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  build_runner: ^2.4.14
+  riverpod_generator: ^2.6.3
+
+flutter:
+  uses-material-design: true
