@@ -16,6 +16,46 @@ final feedRepositoryProvider = Provider<FeedRepository>((ref) {
 });
 
 // ──────────────────────────────────────────────────────────────
+// Mock data (used when Supabase is unreachable)
+// ──────────────────────────────────────────────────────────────
+
+/// A curated set of 16 high-quality Unsplash photos used as local
+/// fallback when the remote Supabase project is paused or offline.
+final _mockPosts = List<Post>.unmodifiable([
+  _mockPost('a1', 'photo-1506905925346-21bda4d32df4', 4821, 12),
+  _mockPost('a2', 'photo-1469474968028-56623f02e42e', 3104, 6),
+  _mockPost('a3', 'photo-1501854140801-50d01698950b', 7203, 31),
+  _mockPost('a4', 'photo-1447752875215-b2761acb3c5d', 2985, 8),
+  _mockPost('a5', 'photo-1433086966358-54859d0ed716', 5678, 22),
+  _mockPost('a6', 'photo-1455218873509-8097305ee378', 1349, 4),
+  _mockPost('a7', 'photo-1507003211169-0a1dd7228f2d', 9001, 47),
+  _mockPost('a8', 'photo-1524504388940-b1c1722653e1', 6120, 19),
+  _mockPost('a9', 'photo-1519125323398-675f0ddb6308', 3310, 9),
+  _mockPost('a10', 'photo-1531366936337-7c912a4589a7', 4456, 15),
+  _mockPost('a11', 'photo-1509233725247-49e657c54213', 8821, 38),
+  _mockPost('a12', 'photo-1516912481808-3406841bd33c', 2217, 7),
+  _mockPost('a13', 'photo-1484950763426-56b5bf172dbb', 5904, 25),
+  _mockPost('a14', 'photo-1489599849927-2ee91cede3ba', 3750, 11),
+  _mockPost('a15', 'photo-1501426026826-31c667bdf23d', 6633, 28),
+  _mockPost('a16', 'photo-1497436072909-60f360e1d4b1', 4102, 14),
+]);
+
+Post _mockPost(String id, String photoSlug, int likes, int daysAgo) {
+  final thumb = 'https://images.unsplash.com/$photoSlug?w=400&q=80&auto=format';
+  final mobile = 'https://images.unsplash.com/$photoSlug?w=1080&q=85&auto=format';
+  final raw = 'https://images.unsplash.com/$photoSlug?w=2560&q=90&auto=format';
+  return Post(
+    id: id,
+    createdAt: DateTime.now().subtract(Duration(days: daysAgo)),
+    mediaThumbUrl: thumb,
+    mediaMobileUrl: mobile,
+    mediaRawUrl: raw,
+    likeCount: likes,
+    isLiked: false,
+  );
+}
+
+// ──────────────────────────────────────────────────────────────
 // State type
 // ──────────────────────────────────────────────────────────────
 
@@ -25,6 +65,8 @@ class FeedState {
   final bool isLoadingMore;
   final bool hasMore;
   final String? error;
+  /// True when the backend is unreachable and we are serving local mock posts.
+  final bool isFallback;
 
   const FeedState({
     this.posts = const [],
@@ -32,6 +74,7 @@ class FeedState {
     this.isLoadingMore = false,
     this.hasMore = true,
     this.error,
+    this.isFallback = false,
   });
 
   FeedState copyWith({
@@ -41,6 +84,7 @@ class FeedState {
     bool? hasMore,
     String? error,
     bool clearError = false,
+    bool? isFallback,
   }) {
     return FeedState(
       posts: posts ?? this.posts,
@@ -48,6 +92,7 @@ class FeedState {
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       hasMore: hasMore ?? this.hasMore,
       error: clearError ? null : error ?? this.error,
+      isFallback: isFallback ?? this.isFallback,
     );
   }
 }
@@ -72,7 +117,7 @@ class FeedController extends Notifier<FeedState> {
   FeedRepository get _repo => ref.read(feedRepositoryProvider);
 
   Future<void> loadFirst() async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(isLoading: true, clearError: true, isFallback: false);
     try {
       final posts = await _repo.fetchPosts();
       state = state.copyWith(
@@ -81,7 +126,16 @@ class FeedController extends Notifier<FeedState> {
         hasMore: posts.length >= kPageSize,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      // Backend is unreachable (paused Supabase, no network, etc.).
+      // Serve the first page of local mock posts so the app remains usable.
+      final firstPage = _mockPosts.take(kPageSize).toList();
+      state = state.copyWith(
+        posts: firstPage,
+        isLoading: false,
+        hasMore: _mockPosts.length > kPageSize,
+        isFallback: true,
+        clearError: true,
+      );
     }
   }
 
@@ -89,6 +143,20 @@ class FeedController extends Notifier<FeedState> {
     if (state.isLoadingMore || !state.hasMore) return;
 
     state = state.copyWith(isLoadingMore: true);
+
+    if (state.isFallback) {
+      // Paginate through mock data locally.
+      await Future.delayed(const Duration(milliseconds: 400));
+      final loaded = state.posts.length;
+      final next = _mockPosts.skip(loaded).take(kPageSize).toList();
+      state = state.copyWith(
+        posts: [...state.posts, ...next],
+        isLoadingMore: false,
+        hasMore: loaded + next.length < _mockPosts.length,
+      );
+      return;
+    }
+
     try {
       final cursor = state.posts.last.createdAt.toIso8601String();
       final next = await _repo.fetchPosts(cursor: cursor);
@@ -141,6 +209,9 @@ class FeedController extends Notifier<FeedState> {
     final wantLiked = _pendingLike[postId];
     if (wantLiked == null) return;
     _pendingLike.remove(postId);
+
+    // In fallback mode, keep the optimistic like as confirmed in-memory.
+    if (state.isFallback) return;
 
     try {
       await _repo.toggleLike(postId: postId, wantLiked: wantLiked);

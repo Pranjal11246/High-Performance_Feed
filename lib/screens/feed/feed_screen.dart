@@ -16,6 +16,7 @@ class FeedScreen extends ConsumerStatefulWidget {
 
 class _FeedScreenState extends ConsumerState<FeedScreen> {
   final _scrollController = ScrollController();
+  bool _fallbackBannerShown = false;
 
   @override
   void initState() {
@@ -55,10 +56,49 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(feedProvider);
 
+    // Show the offline/fallback banner exactly once per session.
+    ref.listen<FeedState>(feedProvider, (previous, next) {
+      if (next.isFallback && !_fallbackBannerShown) {
+        _fallbackBannerShown = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: const [
+                  Icon(Icons.cloud_off_rounded, color: Color(0xFFFFBE4F), size: 18),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Backend offline — showing local preview feed',
+                      style: TextStyle(color: Colors.white, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+              backgroundColor: const Color(0xFF2A2A3E),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              margin: const EdgeInsets.all(16),
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        });
+      }
+    });
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Riverpond'),
         actions: [
+          if (state.isFallback)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Tooltip(
+                message: 'Offline — showing local preview',
+                child: Icon(Icons.cloud_off_rounded, color: const Color(0xFFFFBE4F), size: 20),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: CircleAvatar(

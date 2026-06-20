@@ -1,30 +1,27 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:riverpond_feed/main.dart';
+import 'package:riverpond_feed/widgets/skeleton_card.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Feed screen renders skeleton cards or feed content on startup',
+      (WidgetTester tester) async {
+    // Wrap the app in a ProviderScope so Riverpod providers are available.
+    await tester.pumpWidget(
+      const ProviderScope(child: RiverpondApp()),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // On the very first frame the FeedController triggers an async load,
+    // so the UI shows skeleton loading cards.
+    expect(find.byType(SkeletonCard), findsWidgets);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // Let async microtasks (the fallback mock-data path) complete.
+    await tester.pumpAndSettle(const Duration(seconds: 2));
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // After settling the app should either show feed cards or the empty state —
+    // in either case the skeleton should be gone.
+    expect(find.byType(SkeletonCard), findsNothing);
   });
 }

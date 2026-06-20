@@ -6,8 +6,8 @@ import 'core/theme/app_theme.dart';
 import 'screens/feed/feed_screen.dart';
 
 // TODO: move these to a .env or build config before shipping
-const _supabaseUrl = 'https://YOUR_PROJECT.supabase.co';
-const _supabaseAnonKey = 'YOUR_ANON_KEY';
+const _supabaseUrl = 'https://kqvkhbgjaxfojypqtoou.supabase.co';
+const _supabaseAnonKey = 'sb_publishable_iH8VjnupnbaNvsE4ODad3Q_kcdZOb_w';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
